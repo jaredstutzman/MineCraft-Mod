@@ -170,19 +170,15 @@ public class SafeWalkNodeEvaluator extends WalkNodeEvaluator {
         BlockState landHeadState = this.level.getBlockState(landHead);
         BlockState landFloorState = this.level.getBlockState(landFloor);
 
-        // Jump-through space must be open
-        if (!isPassable(midFeetState)) return count;
-        if (!isPassable(midHeadState)) return count;
-
-        // Must really be a gap
-        if (hasSupport(midFloorState, midFloor)) return count;
-
-        // Landing space must be empty
-        if (!isPassable(landFeetState)) return count;
-        if (!isPassable(landHeadState)) return count;
-
-        // Landing floor must support
-        if (!hasSupport(landFloorState, landFloor)) return count;
+        // Gap-jump over air is allowed only if all of these are true:
+        // 1) mid (jump-through) feet + head are passable,
+        // 2) mid floor has no support (real 1-block air gap),
+        // 3) landing feet + head are passable,
+        // 4) landing floor has support.
+        if (!isValidAirGapJump(midFeetState, midHeadState, midFloorState, midFloor,
+                landFeetState, landHeadState, landFloorState, landFloor)) {
+            return count;
+        }
 
         // Landing position must be accepted as walkable by vanilla logic
         BlockPathTypes landingType = super.getBlockPathType(this.level, landX, landY, landZ, this.mob);
@@ -224,6 +220,33 @@ public class SafeWalkNodeEvaluator extends WalkNodeEvaluator {
         }
 
         return count;
+    }
+
+    private boolean isValidAirGapJump(BlockState midFeetState,
+                                      BlockState midHeadState,
+                                      BlockState midFloorState,
+                                      BlockPos midFloor,
+                                      BlockState landFeetState,
+                                      BlockState landHeadState,
+                                      BlockState landFloorState,
+                                      BlockPos landFloor) {
+        // Jump-through space must be open.
+        if (!isPassable(midFeetState) || !isPassable(midHeadState)) {
+            return false;
+        }
+
+        // Must really be a gap.
+        if (hasSupport(midFloorState, midFloor)) {
+            return false;
+        }
+
+        // Landing space must be empty.
+        if (!isPassable(landFeetState) || !isPassable(landHeadState)) {
+            return false;
+        }
+
+        // Landing floor must support.
+        return hasSupport(landFloorState, landFloor);
     }
 
     private boolean isPassable(BlockState state) {
